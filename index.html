@@ -100,9 +100,15 @@
 <p class="subtitle">Check which books on your Goodreads shelf are available at your Libby library</p>
 
 <div class="form-section">
-  <label for="usernameInput">Goodreads Username</label>
-  <p class="help-text">Your custom username (e.g. "rzlotolow") or numeric ID from your profile URL (e.g. "98128292" from goodreads.com/user/show/98128292-name)</p>
-  <input type="text" id="usernameInput" placeholder="Enter your Goodreads username">
+  <label for="usernameInput">Goodreads Username or User ID</label>
+  <p class="help-text">
+    Enter your custom username or numeric user ID. To find your ID: go to your Goodreads profile, 
+    look at the URL — it will look like <code>goodreads.com/user/show/<b>12345678</b>-your-name</code>. 
+    Enter the number before the dash (e.g. <code>12345678</code>). If you have a custom username, 
+    your URL will look like <code>goodreads.com/<b>myusername</b></code> — enter that instead.
+    Your "Want to Read" shelf must be set to public.
+  </p>
+  <input type="text" id="usernameInput" placeholder="Enter your username or numeric ID">
 
   <label for="libraryInput">Libby Library</label>
   <p class="help-text">Start typing your library name</p>
