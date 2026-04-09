@@ -101,7 +101,7 @@
 
 <div class="form-section">
   <label for="usernameInput">Goodreads Username</label>
-  <p class="help-text">Your username from goodreads.com (e.g. "rzlotolow")</p>
+  <p class="help-text">Your custom username (e.g. "rzlotolow") or numeric ID from your profile URL (e.g. "98128292" from goodreads.com/user/show/98128292-name)</p>
   <input type="text" id="usernameInput" placeholder="Enter your Goodreads username">
 
   <label for="libraryInput">Libby Library</label>
@@ -288,11 +288,14 @@ async function startCheck() {
 
 // ── Goodreads ──
 async function resolveUserId(username) {
-  // goodreads.com/USERNAME redirects to /user/show/NUMERIC_ID-name
+  // If input is numeric or "12345-name" format, extract the ID directly
+  const numMatch = username.match(/^(\d+)/);
+  if (numMatch) return numMatch[1];
+
+  // Otherwise treat as a custom username: goodreads.com/USERNAME redirects to profile
   const url = `${CORS_PROXY}${encodeURIComponent(`https://www.goodreads.com/${username}`)}`;
   const r = await fetch(url);
   const html = await r.text();
-  // Look for /review/list_rss/DIGITS or /review/list/DIGITS or /user/show/DIGITS
   const m = html.match(/\/(?:review\/list(?:_rss)?|user\/show)\/(\d+)/);
   return m ? m[1] : null;
 }
