@@ -177,35 +177,40 @@ let allResults = [];
 let sortCol = -1;
 let sortAsc = true;
 
-// ── Library autocomplete ──
-let libraryCache = [];
-let libSearchTimeout = null;
+// ── Library autocomplete (loads static list, filters client-side) ──
+let allLibraries = [];
+
+// Load library list on page load
+fetch('libraries.json')
+  .then(r => r.json())
+  .then(data => { allLibraries = data; })
+  .catch(() => { console.error('Failed to load libraries.json'); });
 
 document.getElementById('libraryInput').addEventListener('input', function() {
-  clearTimeout(libSearchTimeout);
-  const q = this.value.trim();
+  const q = this.value.trim().toLowerCase();
+  document.getElementById('libraryKey').value = ''; // clear selection on edit
   if (q.length < 2) { hideDropdown(); return; }
-  libSearchTimeout = setTimeout(() => searchLibraries(q), 300);
+  const matches = allLibraries.filter(l => l.name.toLowerCase().includes(q)).slice(0, 15);
+  showDropdown(matches);
+});
+
+document.getElementById('libraryInput').addEventListener('focus', function() {
+  const q = this.value.trim().toLowerCase();
+  if (q.length >= 2) {
+    const matches = allLibraries.filter(l => l.name.toLowerCase().includes(q)).slice(0, 15);
+    showDropdown(matches);
+  }
 });
 
 document.addEventListener('click', function(e) {
   if (!e.target.closest('.library-wrapper')) hideDropdown();
 });
 
-async function searchLibraries(query) {
-  try {
-    const r = await fetch(`${OVERDRIVE_API}?query=${encodeURIComponent(query)}`);
-    const data = await r.json();
-    const items = (data.items || []).filter(l => l.status === 'Live');
-    showDropdown(items);
-  } catch(e) { hideDropdown(); }
-}
-
 function showDropdown(items) {
   const dd = document.getElementById('libraryDropdown');
   if (!items.length) { hideDropdown(); return; }
-  dd.innerHTML = items.slice(0, 15).map(l =>
-    `<div class="lib-option" data-key="${l.id}" data-name="${l.name}">${l.name}</div>`
+  dd.innerHTML = items.map(l =>
+    `<div class="lib-option" data-key="${l.id}" data-name="${esc(l.name)}">${esc(l.name)}</div>`
   ).join('');
   dd.style.display = 'block';
   dd.querySelectorAll('.lib-option').forEach(el => {
@@ -283,12 +288,12 @@ async function startCheck() {
 
 // ── Goodreads ──
 async function resolveUserId(username) {
-  // Fetch the user's profile page and extract the numeric ID from the RSS link
-  const url = `${CORS_PROXY}${encodeURIComponent(`https://www.goodreads.com/user/show/${username}`)}`;
+  // goodreads.com/USERNAME redirects to /user/show/NUMERIC_ID-name
+  const url = `${CORS_PROXY}${encodeURIComponent(`https://www.goodreads.com/${username}`)}`;
   const r = await fetch(url);
   const html = await r.text();
-  // Look for /review/list_rss/DIGITS or /review/list/DIGITS
-  const m = html.match(/\/review\/list(?:_rss)?\/(\d+)/);
+  // Look for /review/list_rss/DIGITS or /review/list/DIGITS or /user/show/DIGITS
+  const m = html.match(/\/(?:review\/list(?:_rss)?|user\/show)\/(\d+)/);
   return m ? m[1] : null;
 }
 
