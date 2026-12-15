@@ -25,7 +25,16 @@
     border-radius: 6px; font-size: 15px; margin-bottom: 16px; background: #fff;
   }
   input[type="text"]:focus { outline: none; border-color: #00635d; box-shadow: 0 0 0 3px rgba(0,99,93,.15); }
-  #csvInfo { font-size: 13px; color: #0f5132; margin: -8px 0 16px; display: none; }
+  #csvInfo { font-size: 13px; color: #0f5132; margin: 0 0 16px; display: none; }
+  .bm-link {
+    display: inline-block; padding: 6px 14px; background: #00635d; color: #fff !important;
+    border-radius: 16px; text-decoration: none; font-weight: 600; cursor: grab; margin: 0 6px;
+  }
+  .small-btn { padding: 4px 10px; font-size: 12px; border: 1px solid #ced4da; background: #fff; border-radius: 4px; cursor: pointer; }
+  .bm-note { margin-top: 8px; padding: 8px 10px; background: #fff3cd; color: #664d03; border-radius: 6px; }
+  details.csv-alt { margin-bottom: 16px; }
+  details.csv-alt summary { cursor: pointer; font-size: 13px; color: #00635d; margin-bottom: 4px; }
+  details.csv-alt input[type="file"] { margin-bottom: 0; }
   .library-wrapper { position: relative; }
   #libraryDropdown {
     position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
@@ -90,17 +99,31 @@
 <p class="subtitle">Check which books on your Goodreads shelf are available at your Libby library</p>
 
 <div class="form-section">
-  <label for="csvInput">Goodreads Library Export (CSV)</label>
+  <label>1. Get your Goodreads books</label>
   <div class="help-text">
-    Goodreads shut down its public shelf feeds (RSS) in October 2026, so this page now reads the
-    export file that Goodreads lets you download. Your file stays in your browser and is never uploaded anywhere.
+    Goodreads shut down its public shelf feeds in October 2026, so a username alone no longer works.
+    Instead, use this bookmark while you are signed in to Goodreads. It reads your shelf with your own
+    login and sends it straight back to this page. Nothing goes to any server; the data travels in the
+    address bar and stays in your browser.
     <ol>
-      <li>Sign in to Goodreads and open <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">My Books &gt; Import and export</a>.</li>
-      <li>Click <b>Export Library</b>, wait for the file to generate, then download it.</li>
-      <li>Choose that <code>goodreads_library_export.csv</code> file below.</li>
+      <li>Drag this button to your bookmarks bar (show the bar with Cmd+Shift+B or Ctrl+Shift+B):
+        <a id="bmLink" class="bm-link" href="#" title="Drag me to your bookmarks bar">📚 Libby Check</a>
+        <button type="button" id="bmCopy" class="small-btn">Copy bookmark code</button>
+      </li>
+      <li>Open <a href="https://www.goodreads.com/review/list" target="_blank" rel="noopener">goodreads.com</a> and sign in.</li>
+      <li>Click the <b>Libby Check</b> bookmark. It reads your <b>to-read</b> ("Want to Read") shelf and opens this page with your books loaded.
+        To check a different shelf, open that shelf on Goodreads first, then click the bookmark.</li>
     </ol>
+    <div id="bmNote" class="bm-note" style="display:none"></div>
   </div>
-  <input type="file" id="csvInput" accept=".csv,text/csv">
+  <details class="csv-alt">
+    <summary>Bookmark not working? Upload your Goodreads export file instead</summary>
+    <div class="help-text" style="margin-top:8px">
+      In Goodreads open <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">My Books &gt; Import and export</a>,
+      click <b>Export Library</b>, download the file, and choose it here. The file stays in your browser.
+    </div>
+    <input type="file" id="csvInput" accept=".csv,text/csv">
+  </details>
   <div id="csvInfo"></div>
 
   <label for="shelfSelect">Shelf to check</label>
@@ -243,33 +266,229 @@ function shelfCounts(books) {
   return counts;
 }
 
-document.getElementById('csvInput').addEventListener('change', async function() {
-  const file = this.files[0];
+// Shared by the CSV upload and the bookmarklet: store books and fill the shelf picker.
+function loadBooks(books, sourceLabel) {
   const info = document.getElementById('csvInfo');
   const sel = document.getElementById('shelfSelect');
   hideError();
   parsedBooks = [];
   info.style.display = 'none';
   sel.disabled = true;
+  const counts = shelfCounts(books);
+  if (!counts.size) throw new Error('No shelves found in that data.');
+  parsedBooks = books;
+  const names = [...counts.keys()].sort((a, b) => {
+    if (a === 'to-read') return -1;
+    if (b === 'to-read') return 1;
+    return a.localeCompare(b);
+  });
+  sel.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)} (${counts.get(n)})</option>`).join('');
+  sel.value = counts.has('to-read') ? 'to-read' : names[0];
+  sel.disabled = false;
+  info.textContent = `Loaded ${books.length} books from ${sourceLabel}.`;
+  info.style.display = 'block';
+}
+
+document.getElementById('csvInput').addEventListener('change', async function() {
+  const file = this.files[0];
   if (!file) return;
   try {
-    parsedBooks = booksFromCSV(await file.text());
-    const counts = shelfCounts(parsedBooks);
-    if (!counts.size) throw new Error('No shelves found in that file.');
-    const names = [...counts.keys()].sort((a, b) => {
-      if (a === 'to-read') return -1;
-      if (b === 'to-read') return 1;
-      return a.localeCompare(b);
-    });
-    sel.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)} (${counts.get(n)})</option>`).join('');
-    sel.value = counts.has('to-read') ? 'to-read' : names[0];
-    sel.disabled = false;
-    info.textContent = `Loaded ${parsedBooks.length} books from ${file.name}.`;
-    info.style.display = 'block';
+    loadBooks(booksFromCSV(await file.text()), file.name);
   } catch (e) {
     parsedBooks = [];
     showError(e.message);
   }
+});
+
+// ── Bookmarklet ──
+// This function is converted to text and runs on goodreads.com (not on this page),
+// using the visitor's own Goodreads login. It must be self-contained, use semicolons,
+// and contain no line comments, because it is flattened onto one line.
+function bookmarkletMain(APP_URL) {
+  var MAX_PAGES = 60;
+  var box = document.createElement('div');
+  Object.assign(box.style, {
+    position: 'fixed', top: '12px', right: '12px', zIndex: 2147483647, background: '#00635d',
+    color: '#fff', padding: '12px 16px', borderRadius: '8px', font: '14px sans-serif',
+    boxShadow: '0 2px 10px rgba(0,0,0,.35)', maxWidth: '320px'
+  });
+  function say(t) { box.textContent = t; }
+  function done(ms) { setTimeout(function() { box.remove(); }, ms); }
+  document.body.appendChild(box);
+
+  if (!/(^|\.)goodreads\.com$/.test(location.hostname)) {
+    say('Libby Check: open goodreads.com and sign in first, then click this bookmark again.');
+    done(6000);
+    return;
+  }
+
+  var win = window.open('about:blank', '_blank');
+  var shelf = new URLSearchParams(location.search).get('shelf') || 'to-read';
+
+  function fail(msg, diag) {
+    say('Libby Check: ' + msg);
+    if (win) { win.close(); }
+    if (diag) {
+      var text = JSON.stringify(diag, null, 1);
+      console.log('Libby Check diagnostic:', text);
+      try { navigator.clipboard.writeText(text); } catch (e) {}
+      box.textContent += ' (Diagnostic details copied to your clipboard and printed in the console.)';
+    }
+    done(15000);
+  }
+
+  function flip(name) {
+    var p = name.split(',');
+    return p.length === 2 ? (p[1].trim() + ' ' + p[0].trim()).trim() : name.trim();
+  }
+
+  function parseRows(doc) {
+    var rows = doc.querySelectorAll('tr.bookalike, tr[id^="review_"]');
+    var out = [];
+    rows.forEach(function(tr) {
+      var tA = tr.querySelector('td.field.title a');
+      if (!tA) { return; }
+      var title = (tA.getAttribute('title') || '').trim();
+      if (!title) {
+        var c = tA.cloneNode(true);
+        c.querySelectorAll('span').forEach(function(s) { s.remove(); });
+        title = c.textContent.trim();
+      }
+      var aA = tr.querySelector('td.field.author a');
+      var author = aA ? flip(aA.textContent) : '';
+      if (title) { out.push({ id: tr.id || (title + '|' + author), title: title, author: author }); }
+    });
+    return out;
+  }
+
+  function findUserId(url) {
+    var m = String(url).match(/\/review\/list\/(\d+)/);
+    return m ? m[1] : null;
+  }
+
+  function structure(doc, resp, text) {
+    var cls = {};
+    doc.querySelectorAll('tr').forEach(function(tr) { cls[tr.className || '(none)'] = (cls[tr.className || '(none)'] || 0) + 1; });
+    return {
+      status: resp.status, finalUrl: resp.url, docTitle: doc.title, htmlLength: text.length,
+      tables: doc.querySelectorAll('table').length, trClasses: cls,
+      titleCells: doc.querySelectorAll('td.field.title').length,
+      nextData: !!doc.querySelector('script#__NEXT_DATA__'),
+      sampleCellClasses: Array.prototype.slice.call(doc.querySelectorAll('td')).slice(0, 12).map(function(t) { return t.className; })
+    };
+  }
+
+  async function run() {
+    var userId = findUserId(location.href);
+    var seen = {};
+    var books = [];
+    for (var page = 1; page <= MAX_PAGES; page++) {
+      say('Libby Check: reading "' + shelf + '" shelf, page ' + page + ' (' + books.length + ' books so far)...');
+      var url = userId
+        ? '/review/list/' + userId + '?shelf=' + encodeURIComponent(shelf) + '&per_page=100&page=' + page
+        : '/review/list?shelf=' + encodeURIComponent(shelf) + '&per_page=100&page=' + page;
+      var resp = await fetch(url, { credentials: 'include' });
+      var text = await resp.text();
+      if (/\/user\/sign_in|\/user\/new/.test(resp.url)) {
+        fail('you are not signed in to Goodreads. Sign in, then click this bookmark again.');
+        return;
+      }
+      var doc = new DOMParser().parseFromString(text, 'text/html');
+      if (!userId) { userId = findUserId(resp.url); }
+      var rows = parseRows(doc);
+      var fresh = 0;
+      rows.forEach(function(r) { if (!seen[r.id]) { seen[r.id] = 1; books.push(r); fresh++; } });
+      if (page === 1 && !rows.length) {
+        fail('could not find any books on the "' + shelf + '" shelf. Goodreads may have changed its page layout.', structure(doc, resp, text));
+        return;
+      }
+      if (!fresh || rows.length < 20) { break; }
+    }
+    var payload = JSON.stringify({ v: 1, shelf: shelf, books: books.map(function(b) { return [b.title, b.author]; }) });
+    var bytes = new TextEncoder().encode(payload);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 8192) { bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); }
+    var target = APP_URL + '#gr=' + encodeURIComponent(btoa(bin));
+    say('Libby Check: found ' + books.length + ' books. Opening the checker...');
+    if (win) { win.location.href = target; } else { location.href = target; }
+    done(4000);
+  }
+
+  run().catch(function(e) { fail('something went wrong (' + e.message + ').'); });
+}
+
+function buildBookmarklet() {
+  const appUrl = location.origin + location.pathname;
+  const body = bookmarkletMain.toString().replace(/\s*\n\s*/g, ' ');
+  return 'javascript:' + encodeURIComponent('(' + body + ')(' + JSON.stringify(appUrl) + ')');
+}
+
+(function setupBookmarklet() {
+  const link = document.getElementById('bmLink');
+  const note = document.getElementById('bmNote');
+  const code = buildBookmarklet();
+  link.href = code;
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    alert('Drag this button up to your bookmarks bar. Then use it while you are on goodreads.com.');
+  });
+  document.getElementById('bmCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(code); document.getElementById('bmCopy').textContent = 'Copied!'; }
+    catch (e) { prompt('Copy this and paste it as the URL of a new bookmark:', code); }
+  });
+  if (location.protocol === 'file:') {
+    note.textContent = 'You opened this page as a local file, so the bookmark cannot send books back to it. Serve it over http (for example python3 -m http.server) or use the hosted GitHub Pages address.';
+    note.style.display = 'block';
+  } else if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    note.textContent = 'This is a local test copy. A bookmark made here sends books back to this local address. Make your real bookmark from your GitHub Pages address.';
+    note.style.display = 'block';
+  }
+})();
+
+// ── Receive books sent by the bookmarklet (data is in the URL hash, never sent to a server) ──
+function receiveFromBookmarklet() {
+  const m = location.hash.match(/^#gr=(.+)$/);
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search); // keep the address bar clean
+  try {
+    const bin = atob(decodeURIComponent(m[1]));
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (!data || !Array.isArray(data.books)) throw new Error('bad data');
+    const shelf = String(data.shelf || 'to-read');
+    const books = data.books
+      .filter(b => Array.isArray(b) && b[0])
+      .map(b => ({ title: String(b[0]), author: String(b[1] || ''), exclusiveShelf: shelf, shelves: [shelf] }));
+    if (!books.length) throw new Error('no books');
+    loadBooks(books, `your Goodreads "${shelf}" shelf`);
+    return true;
+  } catch (e) {
+    showError('The books sent from Goodreads could not be read. Please click the bookmark again.');
+    return false;
+  }
+}
+
+// ── Remember the chosen library ──
+const LIB_STORE = 'libbyGoodreadsLibrary';
+function saveLibrary(id, name) {
+  try { localStorage.setItem(LIB_STORE, JSON.stringify({ id, name })); } catch (e) {}
+}
+function restoreLibrary() {
+  try {
+    const l = JSON.parse(localStorage.getItem(LIB_STORE) || 'null');
+    if (l && l.id && l.name) {
+      document.getElementById('libraryInput').value = l.name;
+      document.getElementById('libraryKey').value = l.id;
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const haveLibrary = restoreLibrary();
+  // With books from the bookmarklet and a remembered library, run immediately.
+  if (receiveFromBookmarklet() && haveLibrary) startCheck();
 });
 
 // ── Library autocomplete (loads static list, filters client-side) ──
@@ -311,6 +530,7 @@ function showDropdown(items) {
     el.addEventListener('click', () => {
       document.getElementById('libraryInput').value = l.name;
       document.getElementById('libraryKey').value = l.id;
+      saveLibrary(l.id, l.name);
       hideDropdown();
     });
     dd.appendChild(el);
