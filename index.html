@@ -19,11 +19,13 @@
   }
   label { display: block; font-weight: 600; margin-bottom: 4px; }
   .help-text { font-size: 13px; color: #6c757d; margin-bottom: 8px; }
-  input[type="text"] {
+  .help-text ol { margin: 6px 0 0; padding-left: 20px; }
+  input[type="text"], input[type="file"], select#shelfSelect {
     width: 100%; padding: 10px 12px; border: 1px solid #ced4da;
-    border-radius: 6px; font-size: 15px; margin-bottom: 16px;
+    border-radius: 6px; font-size: 15px; margin-bottom: 16px; background: #fff;
   }
   input[type="text"]:focus { outline: none; border-color: #00635d; box-shadow: 0 0 0 3px rgba(0,99,93,.15); }
+  #csvInfo { font-size: 13px; color: #0f5132; margin: -8px 0 16px; display: none; }
   .library-wrapper { position: relative; }
   #libraryDropdown {
     position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
@@ -31,10 +33,8 @@
     border-radius: 0 0 6px 6px; max-height: 220px; overflow-y: auto;
     display: none; box-shadow: 0 4px 8px rgba(0,0,0,.1);
   }
-  .lib-option {
-    padding: 10px 12px; cursor: pointer; font-size: 14px;
-  }
-  .lib-option:hover, .lib-option.active { background: #e9f5f4; }
+  .lib-option { padding: 10px 12px; cursor: pointer; font-size: 14px; }
+  .lib-option:hover { background: #e9f5f4; }
   button#checkBtn {
     display: block; width: 100%; padding: 12px; font-size: 16px;
     font-weight: 600; color: #fff; background: #00635d; border: none;
@@ -45,10 +45,7 @@
 
   /* Progress */
   #progressSection { display: none; margin-bottom: 20px; }
-  .progress-bar-bg {
-    background: #e9ecef; border-radius: 8px; height: 28px; overflow: hidden;
-    margin-bottom: 8px;
-  }
+  .progress-bar-bg { background: #e9ecef; border-radius: 8px; height: 28px; overflow: hidden; margin-bottom: 8px; }
   .progress-bar-fill {
     height: 100%; background: #00635d; border-radius: 8px;
     transition: width .3s ease; width: 0%;
@@ -59,16 +56,12 @@
 
   /* Results */
   #resultsSection { display: none; }
-  .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
   .results-header h2 { margin: 0; }
-  #filterRow select {
-    padding: 4px 8px; border: 1px solid #ced4da; border-radius: 4px;
-    font-size: 13px; margin-right: 8px;
-  }
+  #filterRow select { padding: 4px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px; margin-right: 8px; }
   table {
     width: 100%; border-collapse: collapse; background: #fff;
-    border-radius: 8px; overflow: hidden;
-    box-shadow: 0 1px 3px rgba(0,0,0,.1);
+    border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.1);
   }
   thead th {
     background: #00635d; color: #fff; padding: 10px 12px;
@@ -85,10 +78,7 @@
   .avail-wait { color: #856404; }
   .avail-na { color: #6c757d; }
   .summary-cards { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-  .card {
-    flex: 1; min-width: 140px; background: #fff; border-radius: 8px;
-    padding: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.1);
-  }
+  .card { flex: 1; min-width: 140px; background: #fff; border-radius: 8px; padding: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
   .card .num { font-size: 28px; font-weight: 700; color: #00635d; }
   .card .lbl { font-size: 13px; color: #6c757d; }
   .error-msg { color: #dc3545; background: #f8d7da; padding: 12px; border-radius: 6px; margin-bottom: 16px; }
@@ -100,15 +90,23 @@
 <p class="subtitle">Check which books on your Goodreads shelf are available at your Libby library</p>
 
 <div class="form-section">
-  <label for="usernameInput">Goodreads Username or User ID</label>
-  <p class="help-text">
-    Enter your custom username or numeric user ID. To find your ID: go to your Goodreads profile, 
-    look at the URL — it will look like <code>goodreads.com/user/show/<b>12345678</b>-your-name</code>. 
-    Enter the number before the dash (e.g. <code>12345678</code>). If you have a custom username, 
-    your URL will look like <code>goodreads.com/<b>myusername</b></code> — enter that instead.
-    Your "Want to Read" shelf must be set to public.
-  </p>
-  <input type="text" id="usernameInput" placeholder="Enter your username or numeric ID">
+  <label for="csvInput">Goodreads Library Export (CSV)</label>
+  <div class="help-text">
+    Goodreads shut down its public shelf feeds (RSS) in October 2026, so this page now reads the
+    export file that Goodreads lets you download. Your file stays in your browser and is never uploaded anywhere.
+    <ol>
+      <li>Sign in to Goodreads and open <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">My Books &gt; Import and export</a>.</li>
+      <li>Click <b>Export Library</b>, wait for the file to generate, then download it.</li>
+      <li>Choose that <code>goodreads_library_export.csv</code> file below.</li>
+    </ol>
+  </div>
+  <input type="file" id="csvInput" accept=".csv,text/csv">
+  <div id="csvInfo"></div>
+
+  <label for="shelfSelect">Shelf to check</label>
+  <select id="shelfSelect" disabled>
+    <option value="to-read">to-read</option>
+  </select>
 
   <label for="libraryInput">Libby Library</label>
   <p class="help-text">Start typing your library name</p>
@@ -135,27 +133,27 @@
   <div class="results-header">
     <h2 id="resultsTitle">Results</h2>
     <div id="filterRow">
-      <select id="filterLibby" onchange="applyFilters()">
+      <select id="filterLibby" onchange="refreshTable()">
         <option value="">On Libby: All</option>
         <option value="Y">On Libby: Y</option>
         <option value="N">On Libby: N</option>
       </select>
-      <select id="filterKindle" onchange="applyFilters()">
+      <select id="filterKindle" onchange="refreshTable()">
         <option value="">Kindle: All</option>
         <option value="Y">Kindle: Y</option>
         <option value="N">Kindle: N</option>
       </select>
-      <select id="filterAudio" onchange="applyFilters()">
+      <select id="filterAudio" onchange="refreshTable()">
         <option value="">Audiobook: All</option>
         <option value="Y">Audiobook: Y</option>
         <option value="N">Audiobook: N</option>
       </select>
-      <select id="filterKindleAvail" onchange="applyFilters()">
+      <select id="filterKindleAvail" onchange="refreshTable()">
         <option value="">Kindle Avail: All</option>
         <option value="Available Now">Available Now</option>
         <option value="wait">Has Wait</option>
       </select>
-      <select id="filterAudioAvail" onchange="applyFilters()">
+      <select id="filterAudioAvail" onchange="refreshTable()">
         <option value="">Audio Avail: All</option>
         <option value="Available Now">Available Now</option>
         <option value="wait">Has Wait</option>
@@ -169,43 +167,133 @@
 </div>
 
 <script>
-
 // ── Config ──
-const CORS_PROXY = 'https://corsproxy.io/?url=';
 const OVERDRIVE_API = 'https://thunder.api.overdrive.com/v2/libraries';
-const SUBTITLE_RE = /[:—–\-]\s.*$/;
+const SUBTITLE_RE = /[:\u2014\u2013\-]\s.*$/;
 const SERIES_RE = /\s*\(.*?\)\s*$/;
 const MIN_MATCH_SCORE = 0.8;
 const LENDING_PERIOD = 21;
 const RATE_DELAY = 100; // ms between OverDrive requests
 
 let allResults = [];
+let parsedBooks = [];      // every row from the CSV: { title, author, exclusiveShelf, shelves[] }
+let selectedShelfLabel = 'to-read';
 let sortCol = -1;
 let sortAsc = true;
+
+// ── CSV parsing (handles quotes, escaped quotes, embedded newlines, BOM) ──
+function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); field = '';
+      if (row.length > 1 || row[0] !== '') rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  row.push(field);
+  if (row.length > 1 || row[0] !== '') rows.push(row);
+  return rows;
+}
+
+function booksFromCSV(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw new Error('That file looks empty.');
+  const header = rows[0].map(h => h.trim());
+  const iTitle = header.indexOf('Title');
+  const iAuthor = header.indexOf('Author');
+  const iExcl = header.indexOf('Exclusive Shelf');
+  const iShelves = header.indexOf('Bookshelves');
+  if (iTitle < 0 || iAuthor < 0 || iExcl < 0) {
+    throw new Error('This does not look like a Goodreads export. It needs Title, Author and Exclusive Shelf columns.');
+  }
+  const books = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    const title = (row[iTitle] || '').trim();
+    if (!title) continue;
+    const exclusive = (row[iExcl] || '').trim();
+    const shelves = iShelves >= 0
+      ? (row[iShelves] || '').split(',').map(s => s.trim()).filter(Boolean)
+      : [];
+    books.push({ title, author: (row[iAuthor] || '').trim(), exclusiveShelf: exclusive, shelves });
+  }
+  return books;
+}
+
+function shelfCounts(books) {
+  const counts = new Map();
+  const bump = s => counts.set(s, (counts.get(s) || 0) + 1);
+  books.forEach(b => {
+    const set = new Set(b.shelves);
+    if (b.exclusiveShelf) set.add(b.exclusiveShelf);
+    set.forEach(bump);
+  });
+  return counts;
+}
+
+document.getElementById('csvInput').addEventListener('change', async function() {
+  const file = this.files[0];
+  const info = document.getElementById('csvInfo');
+  const sel = document.getElementById('shelfSelect');
+  hideError();
+  parsedBooks = [];
+  info.style.display = 'none';
+  sel.disabled = true;
+  if (!file) return;
+  try {
+    parsedBooks = booksFromCSV(await file.text());
+    const counts = shelfCounts(parsedBooks);
+    if (!counts.size) throw new Error('No shelves found in that file.');
+    const names = [...counts.keys()].sort((a, b) => {
+      if (a === 'to-read') return -1;
+      if (b === 'to-read') return 1;
+      return a.localeCompare(b);
+    });
+    sel.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)} (${counts.get(n)})</option>`).join('');
+    sel.value = counts.has('to-read') ? 'to-read' : names[0];
+    sel.disabled = false;
+    info.textContent = `Loaded ${parsedBooks.length} books from ${file.name}.`;
+    info.style.display = 'block';
+  } catch (e) {
+    parsedBooks = [];
+    showError(e.message);
+  }
+});
 
 // ── Library autocomplete (loads static list, filters client-side) ──
 let allLibraries = [];
 
-// Load library list on page load
 fetch('libraries.json')
   .then(r => r.json())
   .then(data => { allLibraries = data; })
   .catch(() => { console.error('Failed to load libraries.json'); });
 
+function libraryMatches(q) {
+  return allLibraries.filter(l => l.name.toLowerCase().includes(q)).slice(0, 15);
+}
+
 document.getElementById('libraryInput').addEventListener('input', function() {
   const q = this.value.trim().toLowerCase();
   document.getElementById('libraryKey').value = ''; // clear selection on edit
   if (q.length < 2) { hideDropdown(); return; }
-  const matches = allLibraries.filter(l => l.name.toLowerCase().includes(q)).slice(0, 15);
-  showDropdown(matches);
+  showDropdown(libraryMatches(q));
 });
 
 document.getElementById('libraryInput').addEventListener('focus', function() {
   const q = this.value.trim().toLowerCase();
-  if (q.length >= 2) {
-    const matches = allLibraries.filter(l => l.name.toLowerCase().includes(q)).slice(0, 15);
-    showDropdown(matches);
-  }
+  if (q.length >= 2 && !document.getElementById('libraryKey').value) showDropdown(libraryMatches(q));
 });
 
 document.addEventListener('click', function(e) {
@@ -215,17 +303,19 @@ document.addEventListener('click', function(e) {
 function showDropdown(items) {
   const dd = document.getElementById('libraryDropdown');
   if (!items.length) { hideDropdown(); return; }
-  dd.innerHTML = items.map(l =>
-    `<div class="lib-option" data-key="${l.id}" data-name="${esc(l.name)}">${esc(l.name)}</div>`
-  ).join('');
-  dd.style.display = 'block';
-  dd.querySelectorAll('.lib-option').forEach(el => {
+  dd.innerHTML = '';
+  items.forEach(l => {
+    const el = document.createElement('div');
+    el.className = 'lib-option';
+    el.textContent = l.name;
     el.addEventListener('click', () => {
-      document.getElementById('libraryInput').value = el.dataset.name;
-      document.getElementById('libraryKey').value = el.dataset.key;
+      document.getElementById('libraryInput').value = l.name;
+      document.getElementById('libraryKey').value = l.id;
       hideDropdown();
     });
+    dd.appendChild(el);
   });
+  dd.style.display = 'block';
 }
 
 function hideDropdown() {
@@ -234,99 +324,46 @@ function hideDropdown() {
 
 // ── Main flow ──
 async function startCheck() {
-  const username = document.getElementById('usernameInput').value.trim();
   const libraryKey = document.getElementById('libraryKey').value;
   const libraryName = document.getElementById('libraryInput').value.trim();
+  const shelf = document.getElementById('shelfSelect').value;
 
-  if (!username) return showError('Please enter your Goodreads username.');
+  if (!parsedBooks.length) return showError('Please choose your Goodreads export CSV first.');
   if (!libraryKey) return showError('Please select a library from the dropdown.');
 
+  const books = parsedBooks
+    .filter(b => b.exclusiveShelf === shelf || b.shelves.includes(shelf))
+    .map(b => ({ title: b.title, author: b.author }));
+  if (!books.length) return showError(`No books found on the "${shelf}" shelf.`);
+
   hideError();
+  selectedShelfLabel = shelf;
   document.getElementById('checkBtn').disabled = true;
   document.getElementById('resultsSection').style.display = 'none';
-  showProgress(0, 'Identifying username...');
 
   try {
-    // Step 1: Resolve username to user ID
-    const userId = await resolveUserId(username);
-    if (!userId) throw new Error(`Could not find Goodreads user "${username}". Make sure the profile is public.`);
-    showProgress(5, 'Identifying library...');
+    showProgress(5, `Found ${books.length} books on "${shelf}". Checking ${libraryName}...`);
 
-    // Step 2: Verify library
-    showProgress(10, `Library: ${libraryName}`);
-    await sleep(300);
-
-    // Step 3: Fetch books from RSS
-    showProgress(12, 'Generating book list...');
-    const books = await fetchAllBooks(userId);
-    if (!books.length) throw new Error('No books found on the "to-read" shelf. Make sure the shelf is public.');
-    showProgress(20, `Found ${books.length} books. Checking availability...`);
-
-    // Step 4: Check each book
     const results = [];
     for (let i = 0; i < books.length; i++) {
-      const pct = 20 + Math.round((i / books.length) * 70);
+      const pct = 5 + Math.round((i / books.length) * 90);
       showProgress(pct, `Checking book ${i + 1}/${books.length}...`);
-      const result = await lookupBook(books[i], libraryKey);
-      results.push(result);
+      results.push(await lookupBook(books[i], libraryKey));
       if (i < books.length - 1) await sleep(RATE_DELAY);
     }
 
-    // Step 5: Create table
-    showProgress(92, 'Creating table...');
-    await sleep(200);
-
-    // Step 6: Publish
-    showProgress(96, 'Publishing table...');
     allResults = results;
+    sortCol = -1;
     renderResults(results, libraryName);
     showProgress(100, 'Done!');
     await sleep(500);
     document.getElementById('progressSection').style.display = 'none';
-
-  } catch(e) {
+  } catch (e) {
     showError(e.message);
     document.getElementById('progressSection').style.display = 'none';
   } finally {
     document.getElementById('checkBtn').disabled = false;
   }
-}
-
-// ── Goodreads ──
-async function resolveUserId(username) {
-  // If input is numeric or "12345-name" format, extract the ID directly
-  const numMatch = username.match(/^(\d+)/);
-  if (numMatch) return numMatch[1];
-
-  // Otherwise treat as a custom username: goodreads.com/USERNAME redirects to profile
-  const url = `${CORS_PROXY}${encodeURIComponent(`https://www.goodreads.com/${username}`)}`;
-  const r = await fetch(url);
-  const html = await r.text();
-  const m = html.match(/\/(?:review\/list(?:_rss)?|user\/show)\/(\d+)/);
-  return m ? m[1] : null;
-}
-
-async function fetchAllBooks(userId) {
-  const books = [];
-  let page = 1;
-  while (true) {
-    const url = `${CORS_PROXY}${encodeURIComponent(
-      `https://www.goodreads.com/review/list_rss/${userId}?shelf=to-read&page=${page}`
-    )}`;
-    const r = await fetch(url);
-    const xml = await r.text();
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xml, 'text/xml');
-    const items = doc.querySelectorAll('item');
-    if (!items.length) break;
-    items.forEach(item => {
-      const title = item.querySelector('title')?.textContent?.trim();
-      const author = item.querySelector('author_name')?.textContent?.trim();
-      if (title && author) books.push({ title, author });
-    });
-    page++;
-  }
-  return books;
 }
 
 // ── OverDrive / Libby ──
@@ -337,11 +374,11 @@ function stripSubtitle(title) {
 }
 
 function similarity(a, b) {
-  // Simple Dice coefficient on bigrams — fast and good enough
+  // Dice coefficient on bigrams: fast and good enough
   if (!a || !b) return 0;
   a = a.toLowerCase(); b = b.toLowerCase();
   if (a === b) return 1;
-  const bg = s => { const r = []; for (let i = 0; i < s.length - 1; i++) r.push(s.slice(i, i+2)); return r; };
+  const bg = s => { const r = []; for (let i = 0; i < s.length - 1; i++) r.push(s.slice(i, i + 2)); return r; };
   const aB = bg(a), bB = bg(b);
   const bSet = new Set(bB);
   let matches = 0;
@@ -354,10 +391,15 @@ function isEnglish(item) {
 }
 
 async function searchOD(libraryKey, query) {
-  const url = `${OVERDRIVE_API}/${libraryKey}/media?query=${encodeURIComponent(query)}`;
-  const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
-  const data = await r.json();
-  return data.items || [];
+  const url = `${OVERDRIVE_API}/${encodeURIComponent(libraryKey)}/media?query=${encodeURIComponent(query)}`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if (r.status === 429 || r.status >= 500) { await sleep(500 * (attempt + 1)); continue; }
+    if (!r.ok) throw new Error(`Libby search failed (HTTP ${r.status}).`);
+    const data = await r.json();
+    return data.items || [];
+  }
+  throw new Error('Libby search is busy. Please try again in a minute.');
 }
 
 async function searchWithFallback(libraryKey, title, author) {
@@ -428,9 +470,8 @@ async function lookupBook(book, libraryKey) {
     if (!items.length) return { ...book, onLibby: false };
     const matches = selectAllMatches(items, book.title, book.author);
     if (!matches.length) return { ...book, onLibby: false };
-    const avail = mergeAvailability(matches);
-    return { ...book, ...avail };
-  } catch(e) {
+    return { ...book, ...mergeAvailability(matches) };
+  } catch (e) {
     return { ...book, onLibby: false, error: e.message };
   }
 }
@@ -450,6 +491,7 @@ function showError(msg) {
   const el = document.getElementById('errorMsg');
   el.textContent = msg; el.style.display = 'block';
 }
+
 function hideError() { document.getElementById('errorMsg').style.display = 'none'; }
 
 function yn(val) {
@@ -459,10 +501,12 @@ function yn(val) {
 }
 
 function availCell(val) {
-  if (!val) return '<span class="avail-na">—</span>';
+  if (!val) return '<span class="avail-na">-</span>';
   if (val === 'Available Now') return '<span class="avail-now">Available Now</span>';
-  return `<span class="avail-wait">${val}</span>`;
+  return `<span class="avail-wait">${esc(val)}</span>`;
 }
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 
 // ── Render ──
 const COLUMNS = [
@@ -477,10 +521,10 @@ const COLUMNS = [
 ];
 
 function renderResults(results, libraryName) {
-  // Summary cards
   const onLibby = results.filter(r => r.onLibby).length;
   const kindleNow = results.filter(r => r.kindleWait === 'Available Now').length;
   const audioNow = results.filter(r => r.audioWait === 'Available Now').length;
+
   document.getElementById('summaryCards').innerHTML = `
     <div class="card"><div class="num">${results.length}</div><div class="lbl">Total Books</div></div>
     <div class="card"><div class="num">${onLibby}</div><div class="lbl">On Libby</div></div>
@@ -488,20 +532,22 @@ function renderResults(results, libraryName) {
     <div class="card"><div class="num">${audioNow}</div><div class="lbl">Audio Now</div></div>
   `;
 
-  document.getElementById('resultsTitle').textContent = `Results — ${libraryName}`;
+  document.getElementById('resultsTitle').textContent = `Results: ${libraryName}`;
 
-  // Table header
   document.getElementById('tableHead').innerHTML = '<tr>' + COLUMNS.map((c, i) =>
     `<th onclick="sortTable(${i})">${c.label}<span class="sort-arrow"></span></th>`
   ).join('') + '</tr>';
 
-  renderRows(results);
+  ['filterLibby', 'filterKindle', 'filterAudio', 'filterKindleAvail', 'filterAudioAvail']
+    .forEach(id => { document.getElementById(id).value = ''; });
+
+  refreshTable();
   document.getElementById('resultsSection').style.display = 'block';
 }
 
 function renderRows(results) {
   document.getElementById('tableBody').innerHTML = results.map(r => `<tr>
-    <td>to-read</td>
+    <td>${esc(selectedShelfLabel)}</td>
     <td>${esc(r.title)}</td>
     <td>${esc(r.author)}</td>
     <td>${yn(r.onLibby)}</td>
@@ -510,28 +556,6 @@ function renderRows(results) {
     <td>${yn(r.audioAvail)}</td>
     <td>${availCell(r.audioWait)}</td>
   </tr>`).join('');
-}
-
-function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-
-function sortTable(colIdx) {
-  if (sortCol === colIdx) { sortAsc = !sortAsc; } else { sortCol = colIdx; sortAsc = true; }
-  const key = COLUMNS[colIdx].key;
-  const filtered = getFilteredResults();
-  filtered.sort((a, b) => {
-    let va = a[key], vb = b[key];
-    if (typeof va === 'boolean') { va = va ? 1 : 0; vb = vb ? 1 : 0; }
-    if (va == null) va = ''; if (vb == null) vb = '';
-    if (typeof va === 'string') { va = va.toLowerCase(); vb = (vb+'').toLowerCase(); }
-    if (va < vb) return sortAsc ? -1 : 1;
-    if (va > vb) return sortAsc ? 1 : -1;
-    return 0;
-  });
-  renderRows(filtered);
-  // Update arrows
-  document.querySelectorAll('#tableHead .sort-arrow').forEach((el, i) => {
-    el.textContent = i === colIdx ? (sortAsc ? ' ▲' : ' ▼') : '';
-  });
 }
 
 function getFilteredResults() {
@@ -553,8 +577,34 @@ function getFilteredResults() {
   });
 }
 
-function applyFilters() {
-  renderRows(getFilteredResults());
+// Filter, then apply the current sort, then draw. Filters and sorting stay in sync.
+function refreshTable() {
+  const rows = getFilteredResults();
+  if (sortCol >= 0) {
+    const key = COLUMNS[sortCol].key;
+    rows.sort((a, b) => {
+      let va = key === 'shelf' ? selectedShelfLabel : a[key];
+      let vb = key === 'shelf' ? selectedShelfLabel : b[key];
+      if (typeof va === 'boolean') va = va ? 1 : 0;
+      if (typeof vb === 'boolean') vb = vb ? 1 : 0;
+      if (va == null) va = '';
+      if (vb == null) vb = '';
+      if (typeof va === 'string') va = va.toLowerCase();
+      if (typeof vb === 'string') vb = vb.toLowerCase();
+      if (va < vb) return sortAsc ? -1 : 1;
+      if (va > vb) return sortAsc ? 1 : -1;
+      return 0;
+    });
+  }
+  renderRows(rows);
+  document.querySelectorAll('#tableHead .sort-arrow').forEach((el, i) => {
+    el.textContent = i === sortCol ? (sortAsc ? ' ▲' : ' ▼') : '';
+  });
+}
+
+function sortTable(colIdx) {
+  if (sortCol === colIdx) { sortAsc = !sortAsc; } else { sortCol = colIdx; sortAsc = true; }
+  refreshTable();
 }
 </script>
 </body>
