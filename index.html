@@ -196,7 +196,7 @@ const SUBTITLE_RE = /[:\u2014\u2013\-]\s.*$/;
 const SERIES_RE = /\s*\(.*?\)\s*$/;
 const MIN_MATCH_SCORE = 0.8;
 const LENDING_PERIOD = 21;
-const RATE_DELAY = 100; // ms between OverDrive requests
+const LOOKUP_CONCURRENCY = 6; // OverDrive searches in flight at once (measured: no rate-limit errors at 10)
 
 let allResults = [];
 let parsedBooks = [];      // every row from the CSV: { title, author, exclusiveShelf, shelves[] }
@@ -312,6 +312,26 @@ function bookmarkletMain(APP_URL) {
     color: '#fff', padding: '12px 16px', borderRadius: '8px', font: '14px sans-serif',
     boxShadow: '0 2px 10px rgba(0,0,0,.35)', maxWidth: '320px'
   });
+  var win = null;
+  var tab = null;
+  function paint(headline, big, small) {
+    try {
+      if (!win || win.closed) { return; }
+      var d = win.document;
+      if (!tab) {
+        d.title = 'Libby Check: reading Goodreads';
+        Object.assign(d.body.style, { margin: '0', background: '#f8f9fa', font: '16px -apple-system, Segoe UI, sans-serif', color: '#212529', textAlign: 'center', paddingTop: '18vh' });
+        tab = { h: d.createElement('div'), n: d.createElement('div'), s: d.createElement('div') };
+        Object.assign(tab.h.style, { fontSize: '22px', fontWeight: '600', color: '#00635d' });
+        Object.assign(tab.n.style, { fontSize: '64px', fontWeight: '700', margin: '16px 0 6px' });
+        Object.assign(tab.s.style, { fontSize: '14px', color: '#6c757d' });
+        d.body.appendChild(tab.h); d.body.appendChild(tab.n); d.body.appendChild(tab.s);
+      }
+      tab.h.textContent = headline;
+      tab.n.textContent = big;
+      tab.s.textContent = small;
+    } catch (e) {}
+  }
   function say(t) { box.textContent = t; }
   function done(ms) { setTimeout(function() { box.remove(); }, ms); }
   document.body.appendChild(box);
@@ -322,7 +342,8 @@ function bookmarkletMain(APP_URL) {
     return;
   }
 
-  var win = window.open('about:blank', '_blank');
+  win = window.open('about:blank', '_blank');
+  paint('Libby Check', '...', 'Starting to read your Goodreads shelf');
   var shelf = new URLSearchParams(location.search).get('shelf') || 'to-read';
 
   function fail(msg, diag) {
@@ -382,27 +403,54 @@ function bookmarkletMain(APP_URL) {
     var userId = findUserId(location.href);
     var seen = {};
     var books = [];
-    for (var page = 1; page <= MAX_PAGES; page++) {
-      say('Libby Check: reading "' + shelf + '" shelf, page ' + page + ' (' + books.length + ' books so far)...');
+    var BATCH = 4;
+
+    async function getPage(n) {
       var url = userId
-        ? '/review/list/' + userId + '?shelf=' + encodeURIComponent(shelf) + '&per_page=100&page=' + page
-        : '/review/list?shelf=' + encodeURIComponent(shelf) + '&per_page=100&page=' + page;
+        ? '/review/list/' + userId + '?shelf=' + encodeURIComponent(shelf) + '&per_page=100&page=' + n
+        : '/review/list?shelf=' + encodeURIComponent(shelf) + '&per_page=100&page=' + n;
       var resp = await fetch(url, { credentials: 'include' });
       var text = await resp.text();
-      if (/\/user\/sign_in|\/user\/new/.test(resp.url)) {
-        fail('you are not signed in to Goodreads. Sign in, then click this bookmark again.');
-        return;
-      }
       var doc = new DOMParser().parseFromString(text, 'text/html');
-      if (!userId) { userId = findUserId(resp.url); }
-      var rows = parseRows(doc);
+      return { n: n, resp: resp, text: text, doc: doc, rows: parseRows(doc) };
+    }
+
+    function addRows(rows) {
       var fresh = 0;
       rows.forEach(function(r) { if (!seen[r.id]) { seen[r.id] = 1; books.push(r); fresh++; } });
-      if (page === 1 && !rows.length) {
-        fail('could not find any books on the "' + shelf + '" shelf. Goodreads may have changed its page layout.', structure(doc, resp, text));
-        return;
+      return fresh;
+    }
+
+    function progress(page) {
+      say('Libby Check: reading "' + shelf + '" shelf, ' + books.length + ' books so far...');
+      paint('Reading your "' + shelf + '" shelf from Goodreads', String(books.length), books.length === 1 ? 'book found so far' : 'books found so far (page ' + page + ')');
+    }
+
+    progress(1);
+    var first = await getPage(1);
+    if (/\/user\/sign_in|\/user\/new/.test(first.resp.url)) {
+      fail('you are not signed in to Goodreads. Sign in, then click this bookmark again.');
+      return;
+    }
+    if (!userId) { userId = findUserId(first.resp.url); }
+    if (!first.rows.length) {
+      fail('could not find any books on the "' + shelf + '" shelf. Goodreads may have changed its page layout.', structure(first.doc, first.resp, first.text));
+      return;
+    }
+    var more = addRows(first.rows) > 0 && first.rows.length >= 20;
+    progress(1);
+
+    var next = 2;
+    while (more && next <= MAX_PAGES) {
+      var nums = [];
+      for (var k = 0; k < BATCH && next + k <= MAX_PAGES; k++) { nums.push(next + k); }
+      var got = await Promise.all(nums.map(getPage));
+      next += BATCH;
+      for (var g = 0; g < got.length; g++) {
+        var fresh = addRows(got[g].rows);
+        if (!fresh || got[g].rows.length < 20) { more = false; break; }
       }
-      if (!fresh || rows.length < 20) { break; }
+      progress(next - 1);
     }
     var payload = JSON.stringify({ v: 1, shelf: shelf, books: books.map(function(b) { return [b.title, b.author]; }) });
     var bytes = new TextEncoder().encode(payload);
@@ -410,6 +458,7 @@ function bookmarkletMain(APP_URL) {
     for (var i = 0; i < bytes.length; i += 8192) { bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); }
     var target = APP_URL + '#gr=' + encodeURIComponent(btoa(bin));
     say('Libby Check: found ' + books.length + ' books. Opening the checker...');
+    paint('Found ' + books.length + ' books', String(books.length), 'Opening the checker, one moment...');
     if (win) { win.location.href = target; } else { location.href = target; }
     done(4000);
   }
@@ -564,13 +613,19 @@ async function startCheck() {
   try {
     showProgress(5, `Found ${books.length} books on "${shelf}". Checking ${libraryName}...`);
 
-    const results = [];
-    for (let i = 0; i < books.length; i++) {
-      const pct = 5 + Math.round((i / books.length) * 90);
-      showProgress(pct, `Checking book ${i + 1}/${books.length}...`);
-      results.push(await lookupBook(books[i], libraryKey));
-      if (i < books.length - 1) await sleep(RATE_DELAY);
+    // Several lookups at once. Results are stored by position so the order matches the shelf.
+    const results = new Array(books.length);
+    let next = 0, finished = 0;
+    async function worker() {
+      while (true) {
+        const i = next++;
+        if (i >= books.length) return;
+        results[i] = await lookupBook(books[i], libraryKey);
+        finished++;
+        showProgress(5 + Math.round((finished / books.length) * 90), `Checked ${finished}/${books.length} books...`);
+      }
     }
+    await Promise.all(Array.from({ length: Math.min(LOOKUP_CONCURRENCY, books.length) }, worker));
 
     allResults = results;
     sortCol = -1;
